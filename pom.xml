@@ -107,6 +107,10 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.2</version>
+                <configuration>
+                    <!-- Slovak uses a decimal comma, so tests fail if output depends on the system locale -->
+                    <argLine>-Duser.language=sk -Duser.country=SK</argLine>
+                </configuration>
             </plugin>
 
             <plugin>
