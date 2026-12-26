@@ -16,6 +16,9 @@ public class PayBySquareEncoder {
     // Base32hex Alphabet: 0-9 A-V
     private static final char[] BASE32_HEX = "0123456789ABCDEFGHIJKLMNOPQRSTUV".toCharArray();
 
+    // The size is stored as a 2-byte unsigned integer
+    private static final int MAX_DECOMPRESSED_SIZE = 65535;
+
     public String encode(String dataSequence) throws IOException {
         byte[] dataBytes = dataSequence.getBytes(StandardCharsets.UTF_8);
 
@@ -29,6 +32,10 @@ public class PayBySquareEncoder {
         crcAndData.write(intToLE(checksum));
         crcAndData.write(dataBytes);
         byte[] toCompress = crcAndData.toByteArray();
+        if (toCompress.length > MAX_DECOMPRESSED_SIZE) {
+            throw new IllegalArgumentException("Data too long: " + toCompress.length
+                    + " bytes including the checksum, maximum is " + MAX_DECOMPRESSED_SIZE);
+        }
 
         // 3. Compress LZMA
         // Spec: LC=3, LP=0, PB=2 (the library defaults), Dict=128KB
@@ -52,8 +59,7 @@ public class PayBySquareEncoder {
 
         // 4. Prepend Decompressed Size (2 bytes LE)
         // Use the length of [CRC32 + Data]
-        int decompressedSize = toCompress.length; // Max 65535?
-        // Spec says 2 bytes.
+        int decompressedSize = toCompress.length;
 
         ByteArrayOutputStream finalBinary = new ByteArrayOutputStream();
         finalBinary.write(shortToLE((short) decompressedSize));

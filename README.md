@@ -26,6 +26,7 @@ The library doesn't support any styling, just a bare QR code.
 ### Implementation notes
 
 The library does not validate values set from the business perspective, so if not sure, consult [the standard](https://www.sbaonline.sk/wp-content/uploads/2020/03/pay-by-square-specifications-1_1_0.pdf).
+The standard limits the data in a QR code to 550 characters (all fields including separators). The library does not check this limit, so keep notes short and split many payments into multiple codes.
 The API uses the same naming as the standard, so it's easy to find the corresponding section.
 
 ## Installation
@@ -48,7 +49,7 @@ Add the following dependencies to your `pom.xml`:
 
 ```groovy
 dependencies {
-    compile "io.github.janhalasa:pay-by-square-java:1.0"
+    implementation "io.github.janhalasa:pay-by-square-java:1.0.0"
 }
 ```
 
@@ -67,6 +68,7 @@ This is what most people need. It creates a template for a payment identified by
 import io.github.janhalasa.paybysquare.model.*;
 import io.github.janhalasa.paybysquare.service.PayBySquareGenerator;
 
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -110,6 +112,7 @@ Some combinantions may not make sense, so it's good to verify how bank apps proc
 import io.github.janhalasa.paybysquare.model.*;
 import io.github.janhalasa.paybysquare.service.PayBySquareGenerator;
 
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
