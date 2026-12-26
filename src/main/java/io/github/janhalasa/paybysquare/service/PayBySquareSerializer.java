@@ -36,20 +36,23 @@ public class PayBySquareSerializer {
         int count = payments != null ? payments.size() : 0;
         appendInt(sb, count);
 
-        // List of Payments
         if (payments != null) {
+            // List of Payments
             for (Payment payment : payments) {
                 serializePayment(sb, payment);
             }
-        }
 
-        // Global Beneficiary Fields
-        // 31. BeneficiaryName (String, 1..1) - In our model it is in document
-        appendString(sb, document.getBeneficiaryName());
-        // 32. BeneficiaryAddress1 (String, 0..1)
-        appendString(sb, document.getBeneficiaryAddress1());
-        // 33. BeneficiaryAddress2 (String, 0..1)
-        appendString(sb, document.getBeneficiaryAddress2());
+            // Spec Appendix E: one set of beneficiary fields per payment, placed after all payments.
+            // In our model the beneficiary is in the document, so it's the same for all payments.
+            for (int i = 0; i < count; i++) {
+                // 31. BeneficiaryName (String, 1..1)
+                appendString(sb, document.getBeneficiaryName());
+                // 32. BeneficiaryAddress1 (String, 0..1)
+                appendString(sb, document.getBeneficiaryAddress1());
+                // 33. BeneficiaryAddress2 (String, 0..1)
+                appendString(sb, document.getBeneficiaryAddress2());
+            }
+        }
 
         return sb.toString();
     }

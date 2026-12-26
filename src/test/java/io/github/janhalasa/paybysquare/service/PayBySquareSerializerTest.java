@@ -49,6 +49,26 @@ public class PayBySquareSerializerTest {
         assertEquals("FIOZSKBAXXX", fields[13], "BIC");
     }
 
+    @Test
+    void givenTwoPayments_whenSerialized_thenBeneficiaryWrittenForEachPaymentAtTheEnd() {
+        PayBySquareDocument document = new PayBySquareDocument();
+        document.setBeneficiaryName("Name");
+        document.setBeneficiaryAddress1("Street");
+        document.setBeneficiaryAddress2("City");
+        for (String amount : new String[] { "1", "2" }) {
+            Payment payment = new Payment();
+            payment.setAmount(new BigDecimal(amount));
+            document.addPayment(payment);
+        }
+
+        assertEquals("\t2\t"
+                + "1\t1\tEUR\t\t\t\t\t\t\t0\t0\t0\t"
+                + "1\t2\tEUR\t\t\t\t\t\t\t0\t0\t0\t"
+                + "Name\tStreet\tCity\t"
+                + "Name\tStreet\tCity\t",
+                new PayBySquareSerializer().serialize(document));
+    }
+
     private void assertAmountsSerializedAs(String expected, String amount) {
         DirectDebit directDebit = new DirectDebit();
         directDebit.setMaxAmount(new BigDecimal(amount));
