@@ -34,7 +34,7 @@ public class PayBySquareGenerator {
         Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
         hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
         hints.put(EncodeHintType.CHARACTER_SET, "UTF-8"); // Content is Base32, so ASCII, but UTF-8 is safe default
-        hints.put(EncodeHintType.MARGIN, 0); // Optional: Minimal margin
+        hints.put(EncodeHintType.MARGIN, 4); // White border required by the QR standard, in modules
 
         BitMatrix bitMatrix = qrCodeWriter.encode(code, BarcodeFormat.QR_CODE, size, size, hints);
 

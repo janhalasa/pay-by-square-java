@@ -12,9 +12,13 @@ import io.github.janhalasa.paybysquare.model.Periodicity;
 import io.github.janhalasa.paybysquare.model.StandingOrder;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class PayBySquareGeneratorTest {
@@ -118,5 +122,25 @@ public class PayBySquareGeneratorTest {
         byte[] qrImage = generator.generateQrCode(doc, 256); // 256x256 pixels
         assertNotNull(qrImage);
         // java.nio.file.Files.write(java.nio.file.Path.of("paybysquare.png"), qrImage);
+    }
+
+    @Test
+    public void whenGenerateQrCode_thenItHasWhiteBorderOf4Modules() throws Exception {
+        // Size 1 is too small, so the image gets the smallest possible size: 1 pixel per module
+        byte[] png = new PayBySquareGenerator().generateQrCodeFromCode("0004", 1);
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+
+        int white = 0xFFFFFFFF;
+        int black = 0xFF000000;
+        int last = image.getWidth() - 1;
+        for (int i = 0; i <= last; i++) {
+            for (int border = 0; border < 4; border++) {
+                assertEquals(white, image.getRGB(i, border), "top");
+                assertEquals(white, image.getRGB(i, last - border), "bottom");
+                assertEquals(white, image.getRGB(border, i), "left");
+                assertEquals(white, image.getRGB(last - border, i), "right");
+            }
+        }
+        assertEquals(black, image.getRGB(4, 4), "corner of the QR code");
     }
 }
