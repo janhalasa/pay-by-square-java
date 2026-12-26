@@ -204,7 +204,7 @@ I used the [pbsq-sk](https://github.com/klokain/pbsq-sk) JavaScript library to v
 - **Compression**: LZMA (LC=3, LP=0, PB=2, Dictionary=128KB)
 - **Checksum**: CRC32 (IEEE 802.3)
 - **Encoding**: Base32hex
-- **QR Code**: ISO/IEC 18004:2006, Alphanumeric Mode, Error Correction Level L
+- **QR Code**: ISO/IEC 18004:2006, Alphanumeric Mode, Error Correction Level M
 
 ## License
 
