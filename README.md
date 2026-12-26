@@ -31,6 +31,8 @@ The API uses the same naming as the standard, so it's easy to find the correspon
 
 ## Installation
 
+[![Latest release](https://img.shields.io/github/v/release/janhalasa/pay-by-square)](https://github.com/janhalasa/pay-by-square/releases/latest)
+
 ### Maven
 
 Add the following dependencies to your `pom.xml`:
@@ -40,7 +42,7 @@ Add the following dependencies to your `pom.xml`:
     <dependency>
         <groupId>io.github.janhalasa</groupId>
         <artifactId>pay-by-square-java</artifactId>
-        <version>1.0.0</version>
+        <version>...</version>
     </dependency>
 </dependencies>
 ```
@@ -49,7 +51,7 @@ Add the following dependencies to your `pom.xml`:
 
 ```groovy
 dependencies {
-    implementation "io.github.janhalasa:pay-by-square-java:1.0.0"
+    implementation "io.github.janhalasa:pay-by-square-java:..."
 }
 ```
 
