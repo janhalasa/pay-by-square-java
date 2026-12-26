@@ -19,67 +19,47 @@ public class PayBySquareEncoder {
     // The size is stored as a 2-byte unsigned integer
     private static final int MAX_DECOMPRESSED_SIZE = 65535;
 
+    // 5 bytes of properties + 8 bytes of size
+    private static final int LZMA_HEADER_SIZE = 13;
+
     public String encode(String dataSequence) throws IOException {
         byte[] dataBytes = dataSequence.getBytes(StandardCharsets.UTF_8);
 
-        // 1. Calculate CRC32
-        CRC32 crc = new CRC32();
-        crc.update(dataBytes);
-        int checksum = (int) crc.getValue();
-
-        // 2. Concatenate [CRC32 (4 bytes LE)] + [Data]
-        ByteArrayOutputStream crcAndData = new ByteArrayOutputStream();
-        crcAndData.write(intToLE(checksum));
-        crcAndData.write(dataBytes);
-        byte[] toCompress = crcAndData.toByteArray();
-        if (toCompress.length > MAX_DECOMPRESSED_SIZE) {
-            throw new IllegalArgumentException("Data too long: " + toCompress.length
+        int decompressedSize = Integer.BYTES + dataBytes.length; // CRC32 + data
+        if (decompressedSize > MAX_DECOMPRESSED_SIZE) {
+            throw new IllegalArgumentException("Data too long: " + decompressedSize
                     + " bytes including the checksum, maximum is " + MAX_DECOMPRESSED_SIZE);
         }
 
-        // 3. Compress LZMA
+        // 1. Concatenate [CRC32 (4 bytes LE)] + [Data]
+        CRC32 crc = new CRC32();
+        crc.update(dataBytes);
+        byte[] toCompress = ByteBuffer.allocate(decompressedSize).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt((int) crc.getValue())
+                .put(dataBytes)
+                .array();
+
+        // 2. Compress LZMA
         // Spec: LC=3, LP=0, PB=2 (the library defaults), Dict=128KB
         LZMA2Options options = new LZMA2Options();
         options.setDictSize(128 * 1024);
 
-        ByteArrayOutputStream tempBuffer = new ByteArrayOutputStream();
-        try (LZMAOutputStream lzmaOut = new LZMAOutputStream(tempBuffer, options, toCompress.length)) {
+        ByteArrayOutputStream lzmaBuffer = new ByteArrayOutputStream();
+        try (LZMAOutputStream lzmaOut = new LZMAOutputStream(lzmaBuffer, options, decompressedSize)) {
             lzmaOut.write(toCompress);
-            lzmaOut.finish();
         }
+        byte[] lzma = lzmaBuffer.toByteArray();
 
-        byte[] fullLzmaOutput = tempBuffer.toByteArray();
-        // Strip the .lzma header: 5 bytes of properties + 8 bytes of size. The spec uses its own 2-byte size instead.
-        int headerLen = 13;
-        if (fullLzmaOutput.length < headerLen)
-            throw new IOException("LZMA output too short");
+        // 3. Replace the .lzma header with the by square header and the 2-byte decompressed size
+        int lzmaLength = lzma.length - LZMA_HEADER_SIZE;
+        byte[] binaryData = ByteBuffer.allocate(2 * Short.BYTES + lzmaLength).order(ByteOrder.LITTLE_ENDIAN)
+                .putShort((short) 0) // BySquareType(4)|Version(4)|DocumentType(4)|Reserved(4), all zeros
+                .putShort((short) decompressedSize)
+                .put(lzma, LZMA_HEADER_SIZE, lzmaLength)
+                .array();
 
-        byte[] rawLzmaStream = new byte[fullLzmaOutput.length - headerLen];
-        System.arraycopy(fullLzmaOutput, headerLen, rawLzmaStream, 0, rawLzmaStream.length);
-
-        // 4. Prepend Decompressed Size (2 bytes LE)
-        // Use the length of [CRC32 + Data]
-        int decompressedSize = toCompress.length;
-
-        ByteArrayOutputStream finalBinary = new ByteArrayOutputStream();
-        finalBinary.write(shortToLE((short) decompressedSize));
-        finalBinary.write(rawLzmaStream);
-
-        byte[] binaryData = finalBinary.toByteArray();
-
-        // 5. Prepend Custom Header (2 bytes)
-        // BySquareType(4)|Version(4)|DocumentType(4)|Reserved(4)
-        // 0000 | 0000 | 0000 | 0000 = 0x0000
-        byte[] header = new byte[] { 0x00, 0x00 };
-
-        ByteArrayOutputStream streamWithHeader = new ByteArrayOutputStream();
-        streamWithHeader.write(header);
-        streamWithHeader.write(binaryData);
-
-        byte[] fullStream = streamWithHeader.toByteArray();
-
-        // 6. Base32hex Encode
-        return base32HexEncode(fullStream);
+        // 4. Base32hex Encode
+        return base32HexEncode(binaryData);
     }
 
     private String base32HexEncode(byte[] data) {
@@ -101,13 +81,5 @@ public class PayBySquareEncoder {
             sb.append(BASE32_HEX[index]);
         }
         return sb.toString();
-    }
-
-    private byte[] intToLE(int value) {
-        return ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array();
-    }
-
-    private byte[] shortToLE(short value) {
-        return ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(value).array();
     }
 }
