@@ -8,20 +8,15 @@ import io.github.janhalasa.paybysquare.model.PaymentOption;
 import io.github.janhalasa.paybysquare.model.StandingOrder;
 
 import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 
 public class PayBySquareSerializer {
 
     private static final String SEPARATOR = "\t";
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE; // YYYYMMDD format
-    // Spec: dot as decimal mark, max 9 decimal places. Fixed locale, so the system language can't change the mark.
-    static final DecimalFormat DECIMAL_FORMAT =
-            new DecimalFormat("0.#########", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
     /**
      * This method create the structure described in the "Appendix D - data model overview" from the specification.
@@ -184,9 +179,10 @@ public class PayBySquareSerializer {
         sb.append(SEPARATOR);
     }
 
+    // Spec: dot as decimal mark, max 9 decimal places
     private void appendDecimal(StringBuilder sb, BigDecimal value) {
         if (value != null) {
-            sb.append(DECIMAL_FORMAT.format(value));
+            sb.append(value.setScale(9, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString());
         }
         sb.append(SEPARATOR);
     }

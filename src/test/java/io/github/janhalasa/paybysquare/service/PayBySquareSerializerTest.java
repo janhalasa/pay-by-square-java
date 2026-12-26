@@ -14,15 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class PayBySquareSerializerTest {
 
-    @Test
-    void givenComplicatedDecimalNumberAsAmount_whenFormated_thenAllNumbersUsed() {
-        String expected = "12345.1234";
-        BigDecimal bd = new BigDecimal(expected);
-
-        String result = PayBySquareSerializer.DECIMAL_FORMAT.format(bd);
-        assertEquals(expected, result);
-    }
-
     // Surefire runs the tests with the Slovak locale (see pom.xml), which would use a decimal comma by default.
     @Test
     void givenDecimalAmounts_whenSerialized_thenFormattedAccordingToSpec() {
@@ -32,7 +23,9 @@ public class PayBySquareSerializerTest {
         assertAmountsSerializedAs("123.45", "123.45");
         assertAmountsSerializedAs("1234567.89", "1234567.89"); // no grouping separator
         assertAmountsSerializedAs("1000", "1E+3"); // no scientific notation
+        assertAmountsSerializedAs("12345.1234", "12345.1234");
         assertAmountsSerializedAs("0.123456789", "0.123456789"); // max 9 decimal places
+        assertAmountsSerializedAs("0.123456789", "0.1234567891"); // more places are rounded
     }
 
     @Test
