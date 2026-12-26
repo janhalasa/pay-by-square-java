@@ -195,8 +195,8 @@ public class FullExample {
 
 ## Testing
 
-Since the library supports just generation of QR codes, it's a bit hard to verify the result in a JUnit test.
-So it's necessary to test the result in an existing bank application or another PayBySquare library.
+The JUnit tests read the generated QR codes, unpack them and compare all the fields.
+They can't tell how bank applications process the codes, so it's still good to test the result in an existing bank application or another PayBySquare library.
 I used the [pbsq-sk](https://github.com/klokain/pbsq-sk) JavaScript library to verify the results (not all fields, just basic ones).
 
 ## Standard Compliance

@@ -1,5 +1,9 @@
 package io.github.janhalasa.paybysquare.service;
 
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
 import io.github.janhalasa.paybysquare.model.BankAccount;
 import io.github.janhalasa.paybysquare.model.DirectDebit;
 import io.github.janhalasa.paybysquare.model.DirectDebitScheme;
@@ -11,15 +15,20 @@ import io.github.janhalasa.paybysquare.model.PaymentOption;
 import io.github.janhalasa.paybysquare.model.Periodicity;
 import io.github.janhalasa.paybysquare.model.StandingOrder;
 import org.junit.jupiter.api.Test;
+import org.tukaani.xz.LZMAInputStream;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class PayBySquareGeneratorTest {
 
@@ -37,11 +46,11 @@ public class PayBySquareGeneratorTest {
         payment.setPaymentOptions(PaymentOption.PAYMENT_ORDER); // This is the default value, not necessary to be set
         payment.setAmount(new BigDecimal("123.45"));
         payment.setCurrencyCode(Payment.CURRENCY_EUR); // This is the default value, not necessary to be set
-        payment.setPaymentDueDate(LocalDate.now());
+        payment.setPaymentDueDate(LocalDate.of(2026, 1, 31));
         payment.setVariableSymbol("1234567890");
         payment.setConstantSymbol("0008");
         payment.setSpecificSymbol("9999");
-        // payment.setOriginatorsReference("/VS12345/SS9999/KS0008");
+        payment.setOriginatorsReference("/VS12345/SS9999/KS0008");
         payment.setPaymentNote("Payment for Invoice 001 - Full Service");
 
         // 3. Add Bank Account (IBAN & BIC)
@@ -80,12 +89,19 @@ public class PayBySquareGeneratorTest {
 
         // Generate raw PayBySquare string (LZMA compressed, Base32hex encoded)
         String stringCode = generator.generateString(doc);
-        assertNotNull(stringCode);
+        assertEquals(String.join("\t",
+                "INV-2023-001", "1", // InvoiceID, PaymentsCount
+                "1", "123.45", "EUR", "20260131", "1234567890", "0008", "9999",
+                "/VS12345/SS9999/KS0008", "Payment for Invoice 001 - Full Service",
+                "1", "SK3883300000002503144937", "FIOZSKBAXXX", // BankAccounts
+                "1", "15", "8", "m", "20251231", // StandingOrderExt
+                "1", "1", "0", "1234567890", "1111", "MANDATE-001", // DirectDebitExt
+                "MND-102030", "CID-998877", "CTR-554433", "500", "20300101",
+                "Ján Halaša", "P. O. Hviezdoslava 843", "Vyšný Kubín, Slovensko", ""), decode(stringCode));
 
         // Generate PNG image
         byte[] qrImage = generator.generateQrCode(doc, 256); // 256x256 pixels
-        assertNotNull(qrImage);
-        // java.nio.file.Files.write(java.nio.file.Path.of("paybysquare.png"), qrImage);
+        assertEquals(stringCode, readQrCode(qrImage));
     }
 
     @Test
@@ -97,7 +113,7 @@ public class PayBySquareGeneratorTest {
         // 2. Create a Payment
         Payment payment = new Payment();
         payment.setAmount(new BigDecimal("123.45"));
-        payment.setPaymentDueDate(LocalDate.now());
+        payment.setPaymentDueDate(LocalDate.of(2026, 1, 31));
         payment.setVariableSymbol("1234567890");
         payment.setConstantSymbol("0008");
         payment.setSpecificSymbol("9999");
@@ -116,12 +132,16 @@ public class PayBySquareGeneratorTest {
 
         // Generate raw PayBySquare string (LZMA compressed, Base32hex encoded)
         String stringCode = generator.generateString(doc);
-        assertNotNull(stringCode);
+        assertEquals(String.join("\t",
+                "", "1", // InvoiceID, PaymentsCount
+                "1", "123.45", "EUR", "20260131", "1234567890", "0008", "9999", "", "",
+                "1", "SK3883300000002503144937", "FIOZSKBAXXX", // BankAccounts
+                "0", "0", // StandingOrderExt, DirectDebitExt
+                "Ján Halaša", "", "", ""), decode(stringCode));
 
         // Generate PNG image
         byte[] qrImage = generator.generateQrCode(doc, 256); // 256x256 pixels
-        assertNotNull(qrImage);
-        // java.nio.file.Files.write(java.nio.file.Path.of("paybysquare.png"), qrImage);
+        assertEquals(stringCode, readQrCode(qrImage));
     }
 
     @Test
@@ -142,5 +162,49 @@ public class PayBySquareGeneratorTest {
             }
         }
         assertEquals(black, image.getRGB(4, 4), "corner of the QR code");
+    }
+
+    /** Reverses the encoding process from the specification and returns the tab-separated data. */
+    private static String decode(String code) throws IOException {
+        // Base32hex; the padding bits at the end are ignored
+        ByteBuffer binary = ByteBuffer.allocate(code.length() * 5 / 8).order(ByteOrder.LITTLE_ENDIAN);
+        int buffer = 0;
+        int bits = 0;
+        for (char c : code.toCharArray()) {
+            buffer = (buffer << 5) | Character.digit(c, 32);
+            bits += 5;
+            if (bits >= 8) {
+                bits -= 8;
+                binary.put((byte) (buffer >> bits));
+            }
+        }
+        binary.flip();
+
+        assertEquals(0, binary.getShort(), "by square header");
+        int size = Short.toUnsignedInt(binary.getShort());
+
+        byte lzmaProperties = (2 * 5 + 0) * 9 + 3; // (PB * 5 + LP) * 9 + LC
+        ByteArrayInputStream compressed = new ByteArrayInputStream(
+                binary.array(), binary.position(), binary.remaining());
+        byte[] checksumAndData;
+        try (LZMAInputStream lzma = new LZMAInputStream(compressed, size, lzmaProperties, 128 * 1024)) {
+            checksumAndData = lzma.readAllBytes();
+        }
+
+        CRC32 crc = new CRC32();
+        crc.update(checksumAndData, 4, size - 4);
+        int checksum = ByteBuffer.wrap(checksumAndData).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        assertEquals((int) crc.getValue(), checksum, "CRC32");
+
+        return new String(checksumAndData, 4, size - 4, StandardCharsets.UTF_8);
+    }
+
+    private static String readQrCode(byte[] png) throws Exception {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
+        return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(
+                new RGBLuminanceSource(width, height, pixels)))).getText();
     }
 }
