@@ -4,6 +4,8 @@ import io.github.janhalasa.paybysquare.model.BankAccount;
 import io.github.janhalasa.paybysquare.model.DirectDebit;
 import io.github.janhalasa.paybysquare.model.PayBySquareDocument;
 import io.github.janhalasa.paybysquare.model.Payment;
+import io.github.janhalasa.paybysquare.model.PaymentOption;
+import io.github.janhalasa.paybysquare.model.StandingOrder;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -67,6 +69,28 @@ public class PayBySquareSerializerTest {
                 + "Name\tStreet\tCity\t"
                 + "Name\tStreet\tCity\t",
                 new PayBySquareSerializer().serialize(document));
+    }
+
+    @Test
+    void givenExtensions_whenSerialized_thenPaymentOptionsIncludeThem() {
+        assertPaymentOptionsSerializedAs("1", PaymentOption.PAYMENT_ORDER, null, null);
+        assertPaymentOptionsSerializedAs("3", PaymentOption.PAYMENT_ORDER, new StandingOrder(), null);
+        assertPaymentOptionsSerializedAs("5", PaymentOption.PAYMENT_ORDER, null, new DirectDebit());
+        // Already set explicitly, must not be added twice
+        assertPaymentOptionsSerializedAs("2", PaymentOption.STANDING_ORDER, new StandingOrder(), null);
+        assertPaymentOptionsSerializedAs("4", PaymentOption.DIRECT_DEBIT, null, new DirectDebit());
+    }
+
+    private void assertPaymentOptionsSerializedAs(
+            String expected, PaymentOption option, StandingOrder standingOrder, DirectDebit directDebit) {
+        Payment payment = new Payment();
+        payment.setPaymentOptions(option);
+        payment.setStandingOrder(standingOrder);
+        payment.setDirectDebit(directDebit);
+        PayBySquareDocument document = new PayBySquareDocument();
+        document.addPayment(payment);
+
+        assertEquals(expected, new PayBySquareSerializer().serialize(document).split("\t", -1)[2]);
     }
 
     private void assertAmountsSerializedAs(String expected, String amount) {

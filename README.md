@@ -131,7 +131,9 @@ public class FullExample {
 
         // 2. Create a Payment
         Payment payment = new Payment();
-        payment.setPaymentOptions(PaymentOption.PAYMENT_ORDER); // This is the default value, not necessary to be set
+        // This is the default value, not necessary to be set. A standing order or direct debit is added to it automatically.
+        // To offer only a standing order or direct debit, set STANDING_ORDER or DIRECT_DEBIT instead.
+        payment.setPaymentOptions(PaymentOption.PAYMENT_ORDER);
         payment.setAmount(new BigDecimal("123.45"));
         payment.setCurrencyCode(Payment.CURRENCY_EUR); // This is the default value, not necessary to be set
         payment.setPaymentDueDate(LocalDate.now());

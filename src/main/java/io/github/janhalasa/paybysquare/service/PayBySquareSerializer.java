@@ -4,6 +4,7 @@ import io.github.janhalasa.paybysquare.model.BankAccount;
 import io.github.janhalasa.paybysquare.model.DirectDebit;
 import io.github.janhalasa.paybysquare.model.PayBySquareDocument;
 import io.github.janhalasa.paybysquare.model.Payment;
+import io.github.janhalasa.paybysquare.model.PaymentOption;
 import io.github.janhalasa.paybysquare.model.StandingOrder;
 
 import java.math.BigDecimal;
@@ -58,8 +59,19 @@ public class PayBySquareSerializer {
     }
 
     private void serializePayment(StringBuilder sb, Payment payment) {
+        StandingOrder so = payment.getStandingOrder();
+        DirectDebit dd = payment.getDirectDebit();
+
         // 3. PaymentOptions (Int, 1..1)
-        appendInt(sb, payment.getPaymentOptions().getCode());
+        // Spec 3.7: a sum of all options. An attached extension must be included, otherwise readers may ignore it.
+        int paymentOptions = payment.getPaymentOptions().getCode();
+        if (so != null) {
+            paymentOptions |= PaymentOption.STANDING_ORDER.getCode();
+        }
+        if (dd != null) {
+            paymentOptions |= PaymentOption.DIRECT_DEBIT.getCode();
+        }
+        appendInt(sb, paymentOptions);
 
         // 4. Amount (Decimal, 1..1)
         appendDecimal(sb, payment.getAmount());
@@ -98,14 +110,12 @@ public class PayBySquareSerializer {
         }
 
         // 15. StandingOrderExt (Boolean, 1..1)
-        StandingOrder so = payment.getStandingOrder();
         appendBoolean(sb, so != null);
         if (so != null) {
             serializeStandingOrder(sb, so);
         }
 
         // 20. DirectDebitExt (Boolean, 1..1)
-        DirectDebit dd = payment.getDirectDebit();
         appendBoolean(sb, dd != null);
         if (dd != null) {
             serializeDirectDebit(sb, dd);

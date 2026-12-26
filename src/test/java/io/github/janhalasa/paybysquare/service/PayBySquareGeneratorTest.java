@@ -91,7 +91,7 @@ public class PayBySquareGeneratorTest {
         String stringCode = generator.generateString(doc);
         assertEquals(String.join("\t",
                 "INV-2023-001", "1", // InvoiceID, PaymentsCount
-                "1", "123.45", "EUR", "20260131", "1234567890", "0008", "9999",
+                "7", "123.45", "EUR", "20260131", "1234567890", "0008", "9999", // 7 = all payment options
                 "/VS12345/SS9999/KS0008", "Payment for Invoice 001 - Full Service",
                 "1", "SK3883300000002503144937", "FIOZSKBAXXX", // BankAccounts
                 "1", "15", "8", "m", "20251231", // StandingOrderExt
