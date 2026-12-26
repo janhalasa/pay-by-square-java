@@ -150,9 +150,10 @@ public class PayBySquareSerializer {
         appendDate(sb, dd.getValidTillDate());
     }
 
+    // Spec 3.8: tabs in values become spaces, otherwise a value could inject other fields, e.g. a bank account
     private void appendString(StringBuilder sb, String value) {
         if (value != null) {
-            sb.append(value);
+            sb.append(value.replace(SEPARATOR, " "));
         }
         sb.append(SEPARATOR);
     }

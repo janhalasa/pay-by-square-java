@@ -1,5 +1,6 @@
 package io.github.janhalasa.paybysquare.service;
 
+import io.github.janhalasa.paybysquare.model.BankAccount;
 import io.github.janhalasa.paybysquare.model.DirectDebit;
 import io.github.janhalasa.paybysquare.model.PayBySquareDocument;
 import io.github.janhalasa.paybysquare.model.Payment;
@@ -30,6 +31,22 @@ public class PayBySquareSerializerTest {
         assertAmountsSerializedAs("1234567.89", "1234567.89"); // no grouping separator
         assertAmountsSerializedAs("1000", "1E+3"); // no scientific notation
         assertAmountsSerializedAs("0.123456789", "0.123456789"); // max 9 decimal places
+    }
+
+    @Test
+    void givenTabsInPaymentNote_whenSerialized_thenBankAccountCannotBeInjected() {
+        Payment payment = new Payment();
+        payment.setPaymentNote("note\t1\tINJECTED_IBAN\tINJECTED_BIC");
+        payment.addBankAccount(new BankAccount("SK3883300000002503144937", "FIOZSKBAXXX"));
+        PayBySquareDocument document = new PayBySquareDocument();
+        document.addPayment(payment);
+
+        String[] fields = new PayBySquareSerializer().serialize(document).split("\t", -1);
+
+        assertEquals("note 1 INJECTED_IBAN INJECTED_BIC", fields[10], "PaymentNote");
+        assertEquals("1", fields[11], "BankAccountsCount");
+        assertEquals("SK3883300000002503144937", fields[12], "IBAN");
+        assertEquals("FIOZSKBAXXX", fields[13], "BIC");
     }
 
     private void assertAmountsSerializedAs(String expected, String amount) {
