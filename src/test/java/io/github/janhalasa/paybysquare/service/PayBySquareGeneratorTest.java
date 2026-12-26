@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.zip.CRC32;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class PayBySquareGeneratorTest {
@@ -102,6 +103,7 @@ public class PayBySquareGeneratorTest {
         // Generate PNG image
         byte[] qrImage = generator.generateQrCode(doc, 256); // 256x256 pixels
         assertEquals(stringCode, readQrCode(qrImage));
+        assertEquals(stringCode, readQrCode(generator.generateQrCode(doc, 256, true)));
     }
 
     @Test
@@ -142,13 +144,14 @@ public class PayBySquareGeneratorTest {
         // Generate PNG image
         byte[] qrImage = generator.generateQrCode(doc, 256); // 256x256 pixels
         assertEquals(stringCode, readQrCode(qrImage));
+        assertEquals(stringCode, readQrCode(generator.generateQrCode(doc, 256, true)));
     }
 
     @Test
     public void whenGenerateQrCode_thenItHasWhiteBorderOf4Modules() throws Exception {
         // Size 1 is too small, so the image gets the smallest possible size: 1 pixel per module
         byte[] png = new PayBySquareGenerator().generateQrCodeFromCode("0004", 1);
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+        BufferedImage image = readImage(png);
 
         int white = 0xFFFFFFFF;
         int black = 0xFF000000;
@@ -162,6 +165,47 @@ public class PayBySquareGeneratorTest {
             }
         }
         assertEquals(black, image.getRGB(4, 4), "corner of the QR code");
+    }
+
+    @Test
+    public void givenFrameEnabled_whenGenerateQrCode_thenLogoDrawnAroundUnchangedQrCode() throws Exception {
+        PayBySquareGenerator generator = new PayBySquareGenerator();
+        for (int size : new int[] { 1, 100, 256, 300, 1000 }) {
+            BufferedImage plain = readImage(generator.generateQrCodeFromCode("0004", size, false));
+            BufferedImage framed = readImage(generator.generateQrCodeFromCode("0004", size, true));
+
+            // Proportions from the logo manual: 31.044 x 36.379 mm
+            assertEquals(framed.getWidth() * 36.379 / 31.044, framed.getHeight(), 1.1);
+
+            int line = (framed.getWidth() - plain.getWidth()) / 2;
+            for (int y = 0; y < plain.getHeight(); y++) {
+                for (int x = 0; x < plain.getWidth(); x++) {
+                    // The rounded inner corners and antialiasing may only touch the outermost pixels
+                    if (Math.min(x, y) > 0 && Math.max(x, y) < plain.getWidth() - 1) {
+                        assertEquals(plain.getRGB(x, y), framed.getRGB(x + line, y + line), size + ": " + x + "," + y);
+                    }
+                }
+            }
+        }
+
+        BufferedImage framed = readImage(generator.generateQrCodeFromCode("0004", 1000, true));
+        int blue = 0xFF6FA4D7;
+        int width = framed.getWidth();
+        int middle = width / 2;
+        assertEquals(blue, framed.getRGB(middle, 8), "top line");
+        assertEquals(blue, framed.getRGB(8, middle), "left line");
+        assertEquals(blue, framed.getRGB(width - 9, middle), "right line");
+        assertEquals(blue, framed.getRGB(middle, width - 9), "bottom line");
+        assertEquals(blue, framed.getRGB(width - 9, framed.getHeight() - 60), "card icon");
+        assertEquals(0xFFFFFFFF, framed.getRGB(8, framed.getHeight() - 9), "background");
+    }
+
+    @Test
+    public void givenFrameNotRequested_whenGenerateQrCode_thenNoFrame() throws Exception {
+        PayBySquareGenerator generator = new PayBySquareGenerator();
+        assertArrayEquals(generator.generateQrCodeFromCode("0004", 256, false),
+                generator.generateQrCodeFromCode("0004", 256));
+        assertEquals(256, readImage(generator.generateQrCodeFromCode("0004", 256)).getHeight());
     }
 
     /** Reverses the encoding process from the specification and returns the tab-separated data. */
@@ -199,8 +243,12 @@ public class PayBySquareGeneratorTest {
         return new String(checksumAndData, 4, size - 4, StandardCharsets.UTF_8);
     }
 
+    private static BufferedImage readImage(byte[] png) throws IOException {
+        return ImageIO.read(new ByteArrayInputStream(png));
+    }
+
     private static String readQrCode(byte[] png) throws Exception {
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+        BufferedImage image = readImage(png);
         int width = image.getWidth();
         int height = image.getHeight();
         int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);

@@ -19,9 +19,9 @@ Reading the resulting QR code or the string it represents, is not implemented (y
 
 ### Sample output
 
-The library doesn't support any styling, just a bare QR code.
+By default, the library generates a bare QR code. It can also draw the "PAY by square" logo frame around it, see [QR code with the logo frame](#qr-code-with-the-logo-frame).
 
-![Sample QR code](paybysquare.png)
+![Sample QR code](paybysquare.png) ![Sample QR code with the logo frame](paybysquare-frame.png)
 
 ### Implementation notes
 
@@ -31,7 +31,7 @@ The API uses the same naming as the standard, so it's easy to find the correspon
 
 ## Installation
 
-[![Latest release](https://img.shields.io/github/v/release/janhalasa/pay-by-square)](https://github.com/janhalasa/pay-by-square/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/janhalasa/pay-by-square-java)](https://github.com/janhalasa/pay-by-square-java/releases/latest)
 
 ### Maven
 
@@ -42,7 +42,7 @@ Add the following dependencies to your `pom.xml`:
     <dependency>
         <groupId>io.github.janhalasa</groupId>
         <artifactId>pay-by-square-java</artifactId>
-        <version>...</version>
+        <version>${version}</version>
     </dependency>
 </dependencies>
 ```
@@ -51,11 +51,11 @@ Add the following dependencies to your `pom.xml`:
 
 ```groovy
 dependencies {
-    implementation "io.github.janhalasa:pay-by-square-java:..."
+    implementation "io.github.janhalasa:pay-by-square-java:${version}"
 }
 ```
 
-The library is tiny, around 15 kB.
+The library is tiny, around 30 kB.
 
 ## Usage
 
@@ -103,6 +103,19 @@ public class OneTimePayment {
     }
 }
 ```
+
+### QR code with the logo frame
+
+The standard requires the "by square code logo" to accompany the QR code. Set the `generateQrCodeFrame` parameter to `true` to draw it:
+
+```java
+byte[] qrImage = generator.generateQrCode(doc, 256, true);
+```
+
+The parameter is also available in `generateQrCodeFromCode`. Without it, no frame is drawn.
+
+The size is the size of the QR code itself. The frame is added around it, so the image is not square: it is about 4 % wider and 21 % higher (266x312 pixels for size 256).
+The logo has the shapes, proportions and basic blue color from the [logo manual 1.0.4](https://www.sbaonline.sk/wp-content/uploads/2020/03/pay-by-square-logo-manual-1_0_4.pdf). Its other permitted colors and rotations are not supported.
 
 ### All available fields
 
